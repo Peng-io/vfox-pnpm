@@ -18,5 +18,5 @@ assert(
 )
 assert(
     plugin:PreInstall({ version = "10.30.0" }).url
-        == "https://github.com/pnpm/pnpm/releases/download/v10.30.0/pnpm-macos-arm64"
+        == "https://github.com/pnpm/pnpm/releases/download/v10.30.0/pnpm-macos-arm64#/pnpm.bin"
 )

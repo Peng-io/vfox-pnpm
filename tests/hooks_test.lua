@@ -58,10 +58,7 @@ do
         filepath = fixtures .. "/pkg_invalid.json",
         strategy = "specified",
     })
-    assert(
-        invalid == nil or invalid.version == nil or invalid.version == "",
-        "invalid JSON must be ignored gracefully"
-    )
+    assert(invalid == nil or invalid.version == nil or invalid.version == "", "invalid JSON must be ignored gracefully")
 
     local shorthand = plugin:ParseLegacyFile({
         filename = "package.json",

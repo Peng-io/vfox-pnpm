@@ -12,7 +12,7 @@ local plugin = test.load({
 })
 
 local dir = RUNTIME.pluginDirPath .. "/tests/fixtures/post_unix"
-local legacy = dir .. "/pnpm-linuxstatic-x64"
+local legacy = dir .. "/pnpm.bin"
 local target = dir .. "/pnpm"
 
 os.remove(legacy)

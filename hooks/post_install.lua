@@ -8,6 +8,7 @@ local function get_legacy_candidates(is_windows)
         }
     end
     return {
+        "pnpm.bin",
         "pnpm-macos-arm64",
         "pnpm-macos-x64",
         "pnpm-linux-x64",

@@ -313,8 +313,7 @@ function util.check_target_support(platform, arch, libc_suffix, version, parsed)
 
     -- Upstream Node.js SEA segfaults on Intel macOS and arm64 musl Linux in pnpm v11.
     if target == "darwin-x64" and parsed.major == 11 then
-        return false,
-            "pnpm v11 has no working standalone binary for Intel macOS (darwin-x64). Use pnpm v12+ or v10.x."
+        return false, "pnpm v11 has no working standalone binary for Intel macOS (darwin-x64). Use pnpm v12+ or v10.x."
     end
     if target .. libc_suffix == "linux-arm64-musl" and parsed.major == 11 then
         return false,
@@ -358,9 +357,16 @@ function util.build_download_info(version, platform, arch, libc_suffix)
         end
     end
 
+    local url = util.GITHUB_DOWNLOAD_BASE .. "/v" .. normalized .. "/" .. filename
+    -- vfox falls back to the post-redirect URL basename (a GitHub asset UUID) when a URL
+    -- filename has no dot; `#/pnpm.bin` pins a deterministic non-archive filename on Unix.
+    if not is_archive and platform ~= "win32" then
+        url = url .. "#/pnpm.bin"
+    end
+
     return {
         version = normalized,
-        url = util.GITHUB_DOWNLOAD_BASE .. "/v" .. normalized .. "/" .. filename,
+        url = url,
         filename = filename,
         is_archive = is_archive,
     }
@@ -412,9 +418,7 @@ function util.fetch_available()
     local releases, gh_err = util.fetch_github_releases()
 
     if dist_tags == nil and releases == nil then
-        error(
-            "Failed to fetch pnpm versions (npm: " .. tostring(tags_err) .. "; github: " .. tostring(gh_err) .. ")"
-        )
+        error("Failed to fetch pnpm versions (npm: " .. tostring(tags_err) .. "; github: " .. tostring(gh_err) .. ")")
     end
 
     local entries_by_version = {}
