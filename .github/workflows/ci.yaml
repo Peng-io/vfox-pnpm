@@ -1,0 +1,205 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VFOX_VERSION: "1.1.1"
+
+jobs:
+  format:
+    name: Format check (StyLua)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check Lua formatting
+        uses: JohnnyMorganz/stylua-action@v5
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          version: v2.5.2
+          args: --check .
+
+  verify:
+    name: Verify (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install vfox (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          arch="$(uname -m)"
+          case "$arch" in
+            x86_64|amd64) vfox_arch="x86_64" ;;
+            arm64|aarch64) vfox_arch="aarch64" ;;
+            *) echo "Unsupported arch: $arch" >&2; exit 1 ;;
+          esac
+          case "$RUNNER_OS" in
+            Linux) asset="vfox_${VFOX_VERSION}_linux_${vfox_arch}.tar.gz" ;;
+            macOS) asset="vfox_${VFOX_VERSION}_macos_${vfox_arch}.tar.gz" ;;
+          esac
+          tmp="$(mktemp -d)"
+          curl -fsSL "https://github.com/version-fox/vfox/releases/download/v${VFOX_VERSION}/${asset}" -o "$tmp/vfox.tar.gz"
+          tar -xzf "$tmp/vfox.tar.gz" -C "$tmp"
+          find "$tmp" -type f -name vfox -exec install -m 755 {} "$HOME/.local/bin/vfox" \;
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install vfox (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = "https://github.com/version-fox/vfox/releases/download/v$($env:VFOX_VERSION)/vfox_$($env:VFOX_VERSION)_windows_x86_64.zip"
+          Invoke-WebRequest -Uri $url -OutFile "$env:RUNNER_TEMP\vfox.zip"
+          Expand-Archive "$env:RUNNER_TEMP\vfox.zip" -DestinationPath "$env:RUNNER_TEMP\vfox" -Force
+          $exe = Get-ChildItem "$env:RUNNER_TEMP\vfox" -Recurse -Filter vfox.exe | Select-Object -First 1
+          Split-Path $exe.FullName | Out-File -Append -Encoding utf8 "$env:GITHUB_PATH"
+
+      - name: Run offline unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          vfox -V
+          vfox plugin test .
+
+      - name: Check live Available hook
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$(vfox plugin run . Available --json)"
+          echo "$out" | grep -q '"version":"12\.'
+          echo "$out" | grep -q '"version":"10\.'
+
+      - name: Package plugin (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip -rq "$RUNNER_TEMP/vfox-pnpm.zip" metadata.lua LICENSE hooks lib
+
+      - name: Package plugin (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Compress-Archive -Path metadata.lua,LICENSE,hooks,lib -DestinationPath "$env:RUNNER_TEMP\vfox-pnpm.zip" -Force
+
+      - name: Add plugin and install pnpm v12 & v10
+        shell: bash
+        run: |
+          set -euo pipefail
+          vfox add --source "$RUNNER_TEMP/vfox-pnpm.zip" --alias pnpm
+          vfox install pnpm@12.28.0
+          vfox install pnpm@10.34.9
+          vfox list pnpm
+
+      - name: Verify pnpm runs (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          v12="$(vfox exec pnpm@12.28.0 -- sh -c 'pnpm -v' | tr -d '\r\n')"
+          echo "v12 output: $v12"
+          [ "$v12" = "12.28.0" ]
+
+          v10="$(vfox exec pnpm@10.34.9 -- sh -c 'pnpm -v' | tr -d '\r\n')"
+          echo "v10 output: $v10"
+          [ "$v10" = "10.34.9" ]
+
+      - name: Verify pnpm runs (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $v12 = (vfox exec pnpm@12.28.0 -- cmd /c pnpm -v).Trim()
+          Write-Output "v12 output: $v12"
+          if ($v12 -ne '12.28.0') { throw "Expected 12.28.0, got $v12" }
+
+          $v10 = (vfox exec pnpm@10.34.9 -- cmd /c pnpm -v).Trim()
+          Write-Output "v10 output: $v10"
+          if ($v10 -ne '10.34.9') { throw "Expected 10.34.9, got $v10" }
+
+  verify-alpine-musl:
+    name: Verify (Linux musl / Alpine)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify musl auto-detection and install in Alpine container
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work:ro" \
+            -e VFOX_VERSION="$VFOX_VERSION" \
+            -e GITHUB_TOKEN="$GITHUB_TOKEN" \
+            alpine:3.21 sh -eu -c '
+              apk add --no-cache curl tar zip ca-certificates >/dev/null
+              mkdir -p /tmp/plugin
+              cp -r /work/. /tmp/plugin/
+              cd /tmp/plugin
+
+              curl -fsSL "https://github.com/version-fox/vfox/releases/download/v${VFOX_VERSION}/vfox_${VFOX_VERSION}_linux_x86_64.tar.gz" -o /tmp/vfox.tar.gz
+              tar -xzf /tmp/vfox.tar.gz -C /tmp
+              find /tmp -maxdepth 3 -type f -name vfox -exec install -m 755 {} /usr/local/bin/vfox \;
+
+              vfox -V
+              vfox plugin test .
+
+              printf "{\"version\":\"12.28.0\"}" > /tmp/in12.json
+              url12="$(vfox plugin run . PreInstall --offline --json --input-file /tmp/in12.json)"
+              echo "musl PreInstall 12.28.0: $url12"
+              echo "$url12" | grep -q "pnpm-linux-x64-musl.tar.gz"
+
+              printf "{\"version\":\"10.34.9\"}" > /tmp/in10.json
+              url10="$(vfox plugin run . PreInstall --offline --json --input-file /tmp/in10.json)"
+              echo "musl PreInstall 10.34.9: $url10"
+              echo "$url10" | grep -q "pnpm-linuxstatic-x64"
+
+              zip -rq /tmp/vfox-pnpm.zip metadata.lua LICENSE hooks lib
+              vfox add --source /tmp/vfox-pnpm.zip --alias pnpm
+              vfox install pnpm@12.28.0
+              vfox install pnpm@10.34.9
+
+              v12="$(vfox exec pnpm@12.28.0 -- sh -c "pnpm -v" | tr -d "\r\n")"
+              echo "Alpine v12 output: $v12"
+              [ "$v12" = "12.28.0" ]
+
+              v10="$(vfox exec pnpm@10.34.9 -- sh -c "pnpm -v" | tr -d "\r\n")"
+              echo "Alpine v10 output: $v10"
+              [ "$v10" = "10.34.9" ]
+            '

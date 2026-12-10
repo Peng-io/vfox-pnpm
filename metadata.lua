@@ -1,0 +1,53 @@
+--- !!! DO NOT EDIT OR RENAME !!!
+PLUGIN = {}
+
+--- !!! MUST BE SET !!!
+PLUGIN.name = "pnpm"
+PLUGIN.version = "0.1.0"
+PLUGIN.homepage = "https://github.com/Peng-io/vfox-pnpm"
+PLUGIN.license = "Apache 2.0"
+PLUGIN.description = "Fast, disk space efficient package manager (standalone binary)."
+
+--- !!! OPTIONAL !!!
+PLUGIN.minRuntimeVersion = "0.3.0"
+PLUGIN.manifestUrl = "https://github.com/Peng-io/vfox-pnpm/releases/download/manifest/manifest.json"
+
+PLUGIN.shadowHints = {
+    {
+        match = "corepack",
+        message = "Corepack provides its own pnpm shim. Run `corepack disable pnpm` so vfox's pnpm runs.",
+    },
+    {
+        match = "Cellar/pnpm",
+        message = "Homebrew installed pnpm. Run `brew uninstall pnpm` or place vfox ahead of Homebrew in PATH.",
+    },
+    {
+        match = ".volta",
+        message = "Volta installed pnpm. Run `volta uninstall pnpm` or place vfox ahead of Volta in PATH.",
+    },
+    {
+        match = "scoop",
+        message = "Scoop installed pnpm. Run `scoop uninstall pnpm` or place vfox ahead of Scoop in PATH.",
+    },
+    {
+        match = "AppData\\Local\\pnpm",
+        message = "Standalone pnpm is installed in PNPM_HOME. Remove it or place vfox ahead of PNPM_HOME in PATH.",
+    },
+    {
+        match = ".local/share/pnpm",
+        message = "Standalone pnpm is installed in PNPM_HOME. Remove it or place vfox ahead of PNPM_HOME in PATH.",
+    },
+    {
+        match = "Library/pnpm",
+        message = "Standalone pnpm is installed in PNPM_HOME. Remove it or place vfox ahead of PNPM_HOME in PATH.",
+    },
+}
+
+PLUGIN.notes = {
+    "Upgrade pnpm with `vfox install` (not `pnpm self-update`), and manage Node.js with vfox (not `pnpm env use`).",
+    "To preserve global packages across pnpm versions, set `PNPM_HOME` to a fixed directory outside vfox's SDK path.",
+}
+
+PLUGIN.legacyFilenames = {
+    "package.json",
+}
