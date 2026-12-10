@@ -50,8 +50,9 @@ function PLUGIN:PostInstall(ctx)
     end
 
     if not is_windows then
-        local quoted = target:gsub('"', '\\"')
-        local res = os.execute('chmod +x "' .. quoted .. '"')
+        -- Use POSIX single-quoting so $, backticks, and backslashes are never expanded by /bin/sh.
+        local escaped = target:gsub("'", "'\\''")
+        local res = os.execute("chmod +x '" .. escaped .. "'")
         if res ~= 0 and res ~= true then
             error("Failed to mark pnpm binary executable: " .. target)
         end

@@ -8,6 +8,25 @@ util.NPM_DIST_TAGS_URL = "https://registry.npmjs.org/-/package/pnpm/dist-tags"
 util.GITHUB_DOWNLOAD_BASE = "https://github.com/pnpm/pnpm/releases/download"
 util.MIN_SUPPORTED_MAJOR = 7
 
+local TARGET_MIN_VERSION = {
+    ["darwin-x64"] = "7.0.0",
+    ["darwin-arm64"] = "7.0.0",
+    ["linux-x64"] = "7.0.0",
+    ["linux-arm64"] = "7.0.0",
+    ["linux-x64-musl"] = "7.0.0",
+    ["linux-arm64-musl"] = "7.13.6",
+    ["win32-x64"] = "7.0.0",
+    ["win32-arm64"] = "9.5.0",
+    ["android-arm64"] = "12.4.0",
+    ["android-x64"] = "12.4.0",
+    ["freebsd-x64"] = "12.4.0",
+    ["linux-ppc64"] = "12.4.0",
+    ["linux-riscv64"] = "12.4.0",
+    ["linux-s390x"] = "12.4.0",
+    ["netbsd-x64"] = "12.19.0",
+    ["linux-loong64"] = "12.23.0",
+}
+
 local function trim(value)
     if type(value) ~= "string" then
         return ""
@@ -122,30 +141,60 @@ function util.compare_semver(a_str, b_str)
             return 1
         end
         if ap ~= bp then
-            local an = tonumber(ap)
-            local bn = tonumber(bp)
-            if an ~= nil and bn ~= nil then
-                return an - bn
-            end
-            if an ~= nil then
+            local a_num = ap:match("^%d+$") ~= nil
+            local b_num = bp:match("^%d+$") ~= nil
+            if a_num and b_num then
+                local diff = tonumber(ap) - tonumber(bp)
+                if diff ~= 0 then
+                    return diff
+                end
+            elseif a_num then
                 return -1
-            end
-            if bn ~= nil then
+            elseif b_num then
                 return 1
+            else
+                return ap > bp and 1 or -1
             end
-            return ap > bp and 1 or -1
         end
     end
     return 0
 end
 
 function util.compare_version_entries(a, b)
+    -- vfox resolves `pnpm@latest` from Available()[1], so pin npm's `latest` tag first
+    -- and keep prereleases below stable releases.
+    local a_latest = a.note == "latest"
+    local b_latest = b.note == "latest"
+    if a_latest ~= b_latest then
+        return a_latest
+    end
+
+    local a_parsed = util.parse_semver(a.version)
+    local b_parsed = util.parse_semver(b.version)
+    local a_pre = a_parsed ~= nil and a_parsed.prerelease ~= nil
+    local b_pre = b_parsed ~= nil and b_parsed.prerelease ~= nil
+    if a_pre ~= b_pre then
+        return not a_pre
+    end
+
     return util.compare_semver(a.version, b.version) > 0
 end
 
 function util.version_at_least(version, minimum)
     return util.compare_semver(version, minimum) >= 0
 end
+
+local MUSL_LOADERS = {
+    "/lib/ld-musl-x86_64.so.1",
+    "/lib/ld-musl-aarch64.so.1",
+}
+
+local GLIBC_LOADERS = {
+    "/lib64/ld-linux-x86-64.so.2",
+    "/lib/ld-linux-aarch64.so.1",
+    "/lib/x86_64-linux-gnu/libc.so.6",
+    "/lib/aarch64-linux-gnu/libc.so.6",
+}
 
 function util.is_glibc_compatible()
     local override = os.getenv("VFOX_PNPM_LIBC")
@@ -174,9 +223,24 @@ function util.is_glibc_compatible()
         if out:find("glibc", 1, true) ~= nil or out:find("gnu libc", 1, true) ~= nil then
             return true
         end
+        if out:find("musl", 1, true) ~= nil then
+            return false
+        end
     end
 
-    return false
+    for _, path in ipairs(MUSL_LOADERS) do
+        if file_exists(path) then
+            return false
+        end
+    end
+    for _, path in ipairs(GLIBC_LOADERS) do
+        if file_exists(path) then
+            return true
+        end
+    end
+
+    -- Default to glibc when helper binaries are absent (e.g. minimal glibc containers).
+    return true
 end
 
 function util.resolve_target()
@@ -188,8 +252,10 @@ function util.resolve_target()
         platform = "win32"
     elseif raw_os == "darwin" then
         platform = "darwin"
+    elseif raw_os == "android" then
+        platform = "android"
     elseif raw_os == "linux" then
-        -- Android reports Linux; its 64-bit dynamic linker distinguishes it from glibc/musl Linux.
+        -- Android reports Linux on non-GOOS=android builds; its 64-bit linker identifies it.
         if file_exists("/system/bin/linker64") then
             platform = "android"
         else
@@ -231,19 +297,18 @@ function util.resolve_target()
     return platform, arch, libc_suffix
 end
 
--- pnpm renamed release assets in v11.0.0-rc.3 from macos/win/linuxstatic to darwin/win32/linux-*-musl.
-function util.use_legacy_assets(version, parsed)
-    if parsed.major < 11 then
-        return true
-    end
-    if version == "11.0.0-rc.1" or version == "11.0.0-rc.2" then
-        return true
-    end
-    return false
+-- pnpm switched from single executables to archives in v11.0.0-alpha.10
+-- and renamed assets in v11.0.0-rc.3 (macos/win/linuxstatic -> darwin/win32/linux-*-musl).
+function util.is_archive_version(version)
+    return util.compare_semver(version, "11.0.0-alpha.10") >= 0
 end
 
-function util.get_asset_basename(version, parsed, platform, arch, libc_suffix)
-    if util.use_legacy_assets(version, parsed) then
+function util.use_legacy_assets(version)
+    return util.compare_semver(version, "11.0.0-rc.3") < 0
+end
+
+function util.get_asset_basename(version, platform, arch, libc_suffix)
+    if util.use_legacy_assets(version) then
         if platform == "darwin" and libc_suffix == "" then
             return "pnpm-macos-" .. arch
         end
@@ -257,72 +322,29 @@ function util.get_asset_basename(version, parsed, platform, arch, libc_suffix)
     return "pnpm-" .. platform .. "-" .. arch .. libc_suffix
 end
 
-local V12_ONLY_TARGETS = {
-    ["android-arm64"] = true,
-    ["android-x64"] = true,
-    ["freebsd-x64"] = true,
-    ["netbsd-x64"] = true,
-    ["linux-loong64"] = true,
-    ["linux-ppc64"] = true,
-    ["linux-riscv64"] = true,
-    ["linux-s390x"] = true,
-}
-
-local CORE_TARGETS = {
-    ["darwin-x64"] = true,
-    ["darwin-arm64"] = true,
-    ["linux-x64"] = true,
-    ["linux-arm64"] = true,
-    ["win32-x64"] = true,
-    ["win32-arm64"] = true,
-}
-
 function util.check_target_support(platform, arch, libc_suffix, version, parsed)
-    local target = platform .. "-" .. arch
-    if parsed.major < util.MIN_SUPPORTED_MAJOR then
-        return false,
-            "pnpm v"
-                .. version
-                .. " is not supported by standalone binaries. Use pnpm v"
-                .. util.MIN_SUPPORTED_MAJOR
-                .. " or newer."
-    end
-
-    if not CORE_TARGETS[target] and not V12_ONLY_TARGETS[target] then
+    local target = platform .. "-" .. arch .. libc_suffix
+    local min_version = TARGET_MIN_VERSION[target]
+    if min_version == nil then
         return false, "pnpm does not provide a pre-built binary for " .. target .. "."
     end
 
-    if V12_ONLY_TARGETS[target] then
-        if parsed.major < 12 then
-            return false,
-                "pnpm v"
-                    .. parsed.major
-                    .. " does not provide a pre-built binary for "
-                    .. target
-                    .. ". Use pnpm v12 or newer."
-        end
-        if target == "netbsd-x64" and not util.version_at_least(version, "12.19.0") then
-            return false,
-                "pnpm v" .. version .. " does not provide a pre-built binary for netbsd-x64 (requires >= 12.19.0)."
-        end
-        if target == "linux-loong64" and not util.version_at_least(version, "12.23.0") then
-            return false,
-                "pnpm v" .. version .. " does not provide a pre-built binary for linux-loong64 (requires >= 12.23.0)."
-        end
+    if not util.version_at_least(version, min_version) then
+        local msg = string.format(
+            "pnpm v%s does not provide a pre-built binary for %s (requires >= %s).",
+            version,
+            target,
+            min_version
+        )
+        return false, msg
     end
 
     -- Upstream Node.js SEA segfaults on Intel macOS and arm64 musl Linux in pnpm v11.
     if target == "darwin-x64" and parsed.major == 11 then
         return false, "pnpm v11 has no working standalone binary for Intel macOS (darwin-x64). Use pnpm v12+ or v10.x."
     end
-    if target .. libc_suffix == "linux-arm64-musl" and parsed.major == 11 then
-        return false,
-            "pnpm v11 does not provide a working standalone binary for linux-arm64-musl. Use pnpm v12+ or v10.x."
-    end
-
-    if target == "win32-arm64" and parsed.major < 9 then
-        return false,
-            "pnpm v" .. parsed.major .. " does not provide a pre-built binary for Windows arm64. Use pnpm v9 or newer."
+    if target == "linux-arm64-musl" and parsed.major == 11 then
+        return false, "pnpm v11 has no working standalone binary for linux-arm64-musl. Use pnpm v12+ or v10.x."
     end
 
     return true, nil
@@ -340,8 +362,8 @@ function util.build_download_info(version, platform, arch, libc_suffix)
         error(reason)
     end
 
-    local asset_base = util.get_asset_basename(normalized, parsed, platform, arch, libc_suffix)
-    local is_archive = parsed.major >= 11
+    local asset_base = util.get_asset_basename(normalized, platform, arch, libc_suffix)
+    local is_archive = util.is_archive_version(normalized)
     local filename
     if is_archive then
         if platform == "win32" then
@@ -367,17 +389,27 @@ function util.build_download_info(version, platform, arch, libc_suffix)
     return {
         version = normalized,
         url = url,
-        filename = filename,
-        is_archive = is_archive,
     }
+end
+
+local function get_github_token()
+    local token = os.getenv("GITHUB_TOKEN")
+    if token ~= nil and token ~= "" then
+        return token
+    end
+    token = os.getenv("GH_TOKEN")
+    if token ~= nil and token ~= "" then
+        return token
+    end
+    return nil
 end
 
 local function github_headers()
     local headers = {
         ["Accept"] = "application/vnd.github+json",
     }
-    local token = os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN")
-    if token ~= nil and token ~= "" then
+    local token = get_github_token()
+    if token ~= nil then
         headers["Authorization"] = "Bearer " .. token
     end
     return headers
@@ -412,9 +444,14 @@ function util.fetch_github_releases()
     return decoded, nil
 end
 
-function util.fetch_available()
+function util.fetch_available(prefetched_dist_tags)
     local platform, arch, libc_suffix = util.resolve_target()
-    local dist_tags, tags_err = util.fetch_dist_tags()
+    local dist_tags, tags_err
+    if type(prefetched_dist_tags) == "table" then
+        dist_tags = prefetched_dist_tags
+    else
+        dist_tags, tags_err = util.fetch_dist_tags()
+    end
     local releases, gh_err = util.fetch_github_releases()
 
     if dist_tags == nil and releases == nil then
@@ -440,10 +477,10 @@ function util.fetch_available()
                 version = normalized,
                 note = note or "",
             }
-        elseif existing.note == "" and note ~= nil and note ~= "" then
-            existing.note = note
         elseif note == "latest" then
             existing.note = "latest"
+        elseif existing.note == "" and note ~= nil and note ~= "" then
+            existing.note = note
         end
     end
 
@@ -481,7 +518,15 @@ function util.fetch_available()
         table.insert(result, entry)
     end
     table.sort(result, util.compare_version_entries)
-    return result, dist_tags
+    return result
+end
+
+function util.extract_versions(available)
+    local versions = {}
+    for _, item in ipairs(available) do
+        table.insert(versions, item.version)
+    end
+    return versions
 end
 
 function util.match_prefix_version(query, versions)

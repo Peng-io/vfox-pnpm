@@ -15,7 +15,7 @@ do
     assert(envs[1].value == "/fake/sdk/pnpm-12.28.0")
 end
 
--- 2. PreUse resolves exact versions, v-prefixed versions, aliases, and major shorthands.
+-- 2. PreUse resolves shorthands/v-prefixed installed versions while preserving `--as` copy names.
 do
     local installed = {
         ["12.29.0-rc.1"] = { version = "12.29.0-rc.1", path = "/p/12.29.0-rc.1", name = "pnpm" },
@@ -25,8 +25,11 @@ do
     }
 
     assert(plugin:PreUse({ version = "12", installedSdks = installed }).version == "12.28.0")
+    assert(plugin:PreUse({ version = "10.34", installedSdks = installed }).version == "10.34.9")
     assert(plugin:PreUse({ version = "v10.34.9", installedSdks = installed }).version == "10.34.9")
     assert(plugin:PreUse({ version = "custom-alias", installedSdks = installed }).version == "custom-alias")
+    assert(plugin:PreUse({ version = "v10-legacy", installedSdks = installed }).version == "v10-legacy")
+    assert(plugin:PreUse({ version = "v12", installedSdks = installed }).version == "v12")
     assert(plugin:PreUse({ version = "9.15.9", installedSdks = installed }).version == "9.15.9")
 end
 

@@ -15,13 +15,21 @@ local SAMPLE_RELEASES = [[
 ]
 ]]
 
+local npm_calls = 0
+
 local plugin = test.load({
     os = "windows",
     arch = "amd64",
+    env = {
+        GITHUB_TOKEN = "",
+        GH_TOKEN = "fallback-token",
+    },
     http = function(req)
         if req.url:find("registry.npmjs.org", 1, true) then
+            npm_calls = npm_calls + 1
             return { status_code = 200, body = SAMPLE_DIST_TAGS, headers = {} }
         end
+        assert(req.headers["Authorization"] == "Bearer fallback-token", "empty GITHUB_TOKEN must fall back to GH_TOKEN")
         return {
             status_code = 200,
             body = SAMPLE_RELEASES,
@@ -33,7 +41,10 @@ local plugin = test.load({
 assert(plugin:PreInstall({ version = "latest" }).version == "12.28.0")
 assert(plugin:PreInstall({ version = "10" }).version == "10.34.9")
 assert(plugin:PreInstall({ version = "next-12" }).version == "12.29.0")
+
+local before_minor = npm_calls
 assert(plugin:PreInstall({ version = "10.34" }).version == "10.34.9")
+assert(npm_calls - before_minor == 1, "major.minor shorthand should query dist-tags at most once")
 
 local ok_bad, err_bad = pcall(function()
     plugin:PreInstall({ version = "12.0.0/../../evil" })

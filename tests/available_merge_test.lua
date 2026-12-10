@@ -14,6 +14,7 @@ local SAMPLE_DIST_TAGS = [[{
 
 local SAMPLE_RELEASES = [[
 [
+    {"tag_name": "v13.0.0-alpha.0", "draft": false, "prerelease": true},
     {"tag_name": "v12.29.0", "draft": false, "prerelease": false},
     {"tag_name": "pnpr@0.1.0-alpha.23", "draft": false, "prerelease": true},
     {"tag_name": "v12.28.0", "draft": false, "prerelease": false},
@@ -44,14 +45,15 @@ local plugin = test.load({
 
 local versions = plugin:Available({})
 local expected = {
-    { version = "12.29.0", note = "" },
     { version = "12.28.0", note = "latest" },
-    { version = "12.28.0-rc.1", note = "prerelease" },
+    { version = "12.29.0", note = "" },
     { version = "11.29.0", note = "latest-11" },
     { version = "10.34.9", note = "latest-10" },
     { version = "9.15.9", note = "latest-9" },
     { version = "8.15.9", note = "latest-8" },
     { version = "7.33.5", note = "latest-7" },
+    { version = "13.0.0-alpha.0", note = "prerelease" },
+    { version = "12.28.0-rc.1", note = "prerelease" },
 }
 
 assert(#versions == #expected, "expected " .. #expected .. " versions, got " .. #versions)

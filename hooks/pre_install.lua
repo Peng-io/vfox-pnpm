@@ -1,18 +1,14 @@
 local util = require("util")
 
-local function resolve_version_from_available(plugin, query)
-    local available = plugin:Available({})
-    local versions = {}
-    for _, item in ipairs(available) do
-        table.insert(versions, item.version)
+local function resolve_version_from_available(plugin, query, prefetched_dist_tags)
+    local available
+    if prefetched_dist_tags ~= nil then
+        available = util.fetch_available(prefetched_dist_tags)
+    else
+        available = plugin:Available({})
     end
+    local versions = util.extract_versions(available)
     if query == "latest" then
-        for _, ver in ipairs(versions) do
-            local parsed = util.parse_semver(ver)
-            if parsed ~= nil and parsed.prerelease == nil then
-                return ver
-            end
-        end
         return versions[1]
     end
     return util.match_prefix_version(query, versions)
@@ -41,10 +37,12 @@ function PLUGIN:PreInstall(ctx)
             end
         end
         if resolved == nil then
-            resolved = resolve_version_from_available(self, "latest")
+            resolved = resolve_version_from_available(self, "latest", dist_tags)
         end
     elseif util.parse_semver(version) ~= nil then
         resolved = version
+    elseif version:match("^%d+%.%d+$") ~= nil then
+        resolved = resolve_version_from_available(self, version, nil)
     else
         local dist_tags = util.fetch_dist_tags()
         if type(dist_tags) == "table" then
@@ -55,7 +53,7 @@ function PLUGIN:PreInstall(ctx)
             end
         end
         if resolved == nil then
-            resolved = resolve_version_from_available(self, version)
+            resolved = resolve_version_from_available(self, version, dist_tags)
         end
     end
 
@@ -63,9 +61,5 @@ function PLUGIN:PreInstall(ctx)
         error("pnpm version not found: " .. tostring(raw_version))
     end
 
-    local info = util.build_download_info(resolved, platform, arch, libc_suffix)
-    return {
-        version = info.version,
-        url = info.url,
-    }
+    return util.build_download_info(resolved, platform, arch, libc_suffix)
 end

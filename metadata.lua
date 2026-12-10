@@ -18,7 +18,11 @@ PLUGIN.shadowHints = {
         message = "Corepack provides its own pnpm shim. Run `corepack disable pnpm` so vfox's pnpm runs.",
     },
     {
-        match = "Cellar/pnpm",
+        match = "homebrew",
+        message = "Homebrew installed pnpm. Run `brew uninstall pnpm` or place vfox ahead of Homebrew in PATH.",
+    },
+    {
+        match = "linuxbrew",
         message = "Homebrew installed pnpm. Run `brew uninstall pnpm` or place vfox ahead of Homebrew in PATH.",
     },
     {

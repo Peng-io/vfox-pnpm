@@ -49,9 +49,9 @@ Downloads use official standalone binaries from [pnpm/pnpm GitHub Releases](http
 
 | Version | Format | Platforms |
 | --- | --- | --- |
-| `v12+` | `.zip` / `.tar.gz` | Windows (`x64`, `arm64`), macOS (`x64`, `arm64`), Linux glibc (`x64`, `arm64`, `loong64` >= 12.23.0, `ppc64le`, `riscv64`, `s390x`), Linux musl (`x64`, `arm64`), FreeBSD (`x64`), NetBSD (`x64` >= 12.19.0), Android (`x64`, `arm64`) |
+| `v12+` | `.zip` / `.tar.gz` | Windows (`x64`, `arm64`), macOS (`x64`, `arm64`), Linux glibc (`x64`, `arm64`, `ppc64le`/`riscv64`/`s390x` >= 12.4.0, `loong64` >= 12.23.0), Linux musl (`x64`, `arm64`), FreeBSD (`x64` >= 12.4.0), NetBSD (`x64` >= 12.19.0), Android (`x64`/`arm64` >= 12.4.0) |
 | `v11` | `.zip` / `.tar.gz` | Windows (`x64`, `arm64`), macOS (`arm64` only), Linux glibc (`x64`, `arm64`), Linux musl (`x64` only) |
-| `v7` - `v10` | Single binary | Windows (`x64`; `arm64` from `v9+`), macOS (`x64`, `arm64`), Linux glibc & musl (`x64`, `arm64`) |
+| `v7` - `v10` | Single binary | Windows (`x64`; `arm64` >= 9.5.0), macOS (`x64`, `arm64`), Linux glibc (`x64`, `arm64`), Linux musl (`x64`; `arm64` >= 7.13.6) |
 
 > **Known upstream limitations in pnpm v11**: Intel macOS (`darwin-x64`) and `linux-arm64-musl` standalone builds are unsupported due to upstream Node.js SEA segfaults. Use `v12+` or `v10.x` on those targets.
 

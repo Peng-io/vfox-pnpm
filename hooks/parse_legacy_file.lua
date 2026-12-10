@@ -55,11 +55,7 @@ local function resolve_with_strategy(plugin, ctx, query)
     end
 
     if strategy == "latest_available" or strategy == "latest_installed" then
-        local available = plugin:Available({})
-        local versions = {}
-        for _, item in ipairs(available) do
-            table.insert(versions, item.version)
-        end
+        local versions = util.extract_versions(plugin:Available({}))
         local matched = util.match_prefix_version(query, versions)
         if matched ~= nil then
             return matched

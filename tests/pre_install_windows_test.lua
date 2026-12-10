@@ -24,4 +24,4 @@ assert(r10.url == "https://github.com/pnpm/pnpm/releases/download/v10.30.0/pnpm-
 local ok_v6, err_v6 = pcall(function()
     plugin:PreInstall({ version = "6.35.1" })
 end)
-assert(not ok_v6 and tostring(err_v6):find("v7 or newer", 1, true) ~= nil, "expected v7+ error")
+assert(not ok_v6 and tostring(err_v6):find("7.0.0", 1, true) ~= nil, "expected >= 7.0.0 error")

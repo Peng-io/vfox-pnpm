@@ -5,34 +5,42 @@ local util = require("util")
 --- @return table
 function PLUGIN:PreUse(ctx)
     local raw_version = ctx.version
-    local version = util.normalize_version(raw_version)
+    if type(raw_version) ~= "string" then
+        return {
+            version = raw_version,
+        }
+    end
 
+    local normalized = util.normalize_version(raw_version)
     if type(ctx.installedSdks) == "table" then
         if ctx.installedSdks[raw_version] ~= nil then
             return {
                 version = raw_version,
             }
         end
-        if ctx.installedSdks[version] ~= nil then
+        if normalized ~= raw_version and ctx.installedSdks[normalized] ~= nil then
             return {
-                version = version,
+                version = normalized,
             }
         end
 
-        local installed = {}
-        for ver, _ in pairs(ctx.installedSdks) do
-            table.insert(installed, ver)
-        end
-
-        local matched = util.match_prefix_version(version, installed)
-        if matched ~= nil then
-            return {
-                version = matched,
-            }
+        -- Only prefix-match bare numeric shorthands so `vfox install --as v10-legacy` or
+        -- `--as v12` copy names (which vfox omits from installedSdks) are preserved verbatim.
+        if raw_version:match("^%d+$") ~= nil or raw_version:match("^%d+%.%d+$") ~= nil then
+            local installed = {}
+            for ver, _ in pairs(ctx.installedSdks) do
+                table.insert(installed, ver)
+            end
+            local matched = util.match_prefix_version(raw_version, installed)
+            if matched ~= nil then
+                return {
+                    version = matched,
+                }
+            end
         end
     end
 
     return {
-        version = version,
+        version = raw_version,
     }
 end
