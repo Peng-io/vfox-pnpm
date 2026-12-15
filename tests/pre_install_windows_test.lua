@@ -12,16 +12,18 @@ local r12 = plugin:PreInstall({ version = "v12.29.0" })
 assert(r12.version == "12.29.0")
 assert(r12.url == "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-win32-x64.zip")
 
-local r11_rc3 = plugin:PreInstall({ version = "11.0.0-rc.3" })
-assert(r11_rc3.url == "https://github.com/pnpm/pnpm/releases/download/v11.0.0-rc.3/pnpm-win32-x64.zip")
+local r11 = plugin:PreInstall({ version = "11.0.0" })
+assert(r11.url == "https://github.com/pnpm/pnpm/releases/download/v11.0.0/pnpm-win32-x64.zip")
 
-local r11_rc2 = plugin:PreInstall({ version = "11.0.0-rc.2" })
-assert(r11_rc2.url == "https://github.com/pnpm/pnpm/releases/download/v11.0.0-rc.2/pnpm-win-x64.zip")
+local r13 = plugin:PreInstall({ version = "13.0.0-alpha.0" })
+assert(r13.url == "https://github.com/pnpm/pnpm/releases/download/v13.0.0-alpha.0/pnpm-win32-x64.zip")
 
-local r10 = plugin:PreInstall({ version = "10.30.0" })
-assert(r10.url == "https://github.com/pnpm/pnpm/releases/download/v10.30.0/pnpm-win-x64.exe")
-
-local ok_v6, err_v6 = pcall(function()
-    plugin:PreInstall({ version = "6.35.1" })
+local ok_v10, err_v10 = pcall(function()
+    plugin:PreInstall({ version = "10.34.10" })
 end)
-assert(not ok_v6 and tostring(err_v6):find("7.0.0", 1, true) ~= nil, "expected >= 7.0.0 error")
+assert(not ok_v10 and tostring(err_v10):find("11.0.0", 1, true) ~= nil, "expected >= 11.0.0 error")
+
+local ok_rc, err_rc = pcall(function()
+    plugin:PreInstall({ version = "11.0.0-rc.5" })
+end)
+assert(not ok_rc and tostring(err_rc):find("11.0.0", 1, true) ~= nil, "expected >= 11.0.0 error for v11 prerelease")

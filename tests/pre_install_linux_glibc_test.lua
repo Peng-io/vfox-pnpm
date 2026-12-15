@@ -12,10 +12,15 @@ local plugin = test.load({
 })
 
 assert(
-    plugin:PreInstall({ version = "12.28.0" }).url
-        == "https://github.com/pnpm/pnpm/releases/download/v12.28.0/pnpm-linux-x64.tar.gz"
+    plugin:PreInstall({ version = "12.29.0" }).url
+        == "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-linux-x64.tar.gz"
 )
 assert(
-    plugin:PreInstall({ version = "9.15.9" }).url
-        == "https://github.com/pnpm/pnpm/releases/download/v9.15.9/pnpm-linux-x64#/pnpm.bin"
+    plugin:PreInstall({ version = "11.0.0" }).url
+        == "https://github.com/pnpm/pnpm/releases/download/v11.0.0/pnpm-linux-x64.tar.gz"
 )
+
+local ok_v10, err_v10 = pcall(function()
+    plugin:PreInstall({ version = "10.34.10" })
+end)
+assert(not ok_v10 and tostring(err_v10):find("11.0.0", 1, true) ~= nil, "expected linux-x64 >= 11.0.0 error")

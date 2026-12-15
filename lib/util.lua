@@ -6,17 +6,17 @@ local util = {}
 util.GITHUB_RELEASES_URL = "https://api.github.com/repos/pnpm/pnpm/releases?per_page=100"
 util.NPM_DIST_TAGS_URL = "https://registry.npmjs.org/-/package/pnpm/dist-tags"
 util.GITHUB_DOWNLOAD_BASE = "https://github.com/pnpm/pnpm/releases/download"
-util.MIN_SUPPORTED_MAJOR = 7
+util.MIN_SUPPORTED_MAJOR = 11
 
 local TARGET_MIN_VERSION = {
-    ["darwin-x64"] = "7.0.0",
-    ["darwin-arm64"] = "7.0.0",
-    ["linux-x64"] = "7.0.0",
-    ["linux-arm64"] = "7.0.0",
-    ["linux-x64-musl"] = "7.0.0",
-    ["linux-arm64-musl"] = "7.13.6",
-    ["win32-x64"] = "7.0.0",
-    ["win32-arm64"] = "9.5.0",
+    ["darwin-arm64"] = "11.0.0",
+    ["linux-x64"] = "11.0.0",
+    ["linux-arm64"] = "11.0.0",
+    ["linux-x64-musl"] = "11.0.0",
+    ["win32-x64"] = "11.0.0",
+    ["win32-arm64"] = "11.0.0",
+    ["darwin-x64"] = "12.0.0",
+    ["linux-arm64-musl"] = "12.0.0",
     ["android-arm64"] = "12.4.0",
     ["android-x64"] = "12.4.0",
     ["freebsd-x64"] = "12.4.0",
@@ -297,28 +297,7 @@ function util.resolve_target()
     return platform, arch, libc_suffix
 end
 
--- pnpm switched from single executables to archives in v11.0.0-alpha.10
--- and renamed assets in v11.0.0-rc.3 (macos/win/linuxstatic -> darwin/win32/linux-*-musl).
-function util.is_archive_version(version)
-    return util.compare_semver(version, "11.0.0-alpha.10") >= 0
-end
-
-function util.use_legacy_assets(version)
-    return util.compare_semver(version, "11.0.0-rc.3") < 0
-end
-
-function util.get_asset_basename(version, platform, arch, libc_suffix)
-    if util.use_legacy_assets(version) then
-        if platform == "darwin" and libc_suffix == "" then
-            return "pnpm-macos-" .. arch
-        end
-        if platform == "win32" and libc_suffix == "" then
-            return "pnpm-win-" .. arch
-        end
-        if platform == "linux" and libc_suffix == "-musl" then
-            return "pnpm-linuxstatic-" .. arch
-        end
-    end
+function util.get_asset_basename(platform, arch, libc_suffix)
     return "pnpm-" .. platform .. "-" .. arch .. libc_suffix
 end
 
@@ -329,22 +308,17 @@ function util.check_target_support(platform, arch, libc_suffix, version, parsed)
         return false, "pnpm does not provide a pre-built binary for " .. target .. "."
     end
 
-    if not util.version_at_least(version, min_version) then
-        local msg = string.format(
-            "pnpm v%s does not provide a pre-built binary for %s (requires >= %s).",
-            version,
-            target,
-            min_version
-        )
-        return false, msg
-    end
-
     -- Upstream Node.js SEA segfaults on Intel macOS and arm64 musl Linux in pnpm v11.
     if target == "darwin-x64" and parsed.major == 11 then
-        return false, "pnpm v11 has no working standalone binary for Intel macOS (darwin-x64). Use pnpm v12+ or v10.x."
+        return false, "pnpm v11 has no working standalone binary for Intel macOS (darwin-x64). Use pnpm v12+."
     end
     if target == "linux-arm64-musl" and parsed.major == 11 then
-        return false, "pnpm v11 has no working standalone binary for linux-arm64-musl. Use pnpm v12+ or v10.x."
+        return false, "pnpm v11 has no working standalone binary for linux-arm64-musl. Use pnpm v12+."
+    end
+
+    if not util.version_at_least(version, min_version) then
+        local msg = string.format("pnpm v%s is not supported on %s (requires >= %s).", version, target, min_version)
+        return false, msg
     end
 
     return true, nil
@@ -362,29 +336,9 @@ function util.build_download_info(version, platform, arch, libc_suffix)
         error(reason)
     end
 
-    local asset_base = util.get_asset_basename(normalized, platform, arch, libc_suffix)
-    local is_archive = util.is_archive_version(normalized)
-    local filename
-    if is_archive then
-        if platform == "win32" then
-            filename = asset_base .. ".zip"
-        else
-            filename = asset_base .. ".tar.gz"
-        end
-    else
-        if platform == "win32" then
-            filename = asset_base .. ".exe"
-        else
-            filename = asset_base
-        end
-    end
-
-    local url = util.GITHUB_DOWNLOAD_BASE .. "/v" .. normalized .. "/" .. filename
-    -- vfox falls back to the post-redirect URL basename (a GitHub asset UUID) when a URL
-    -- filename has no dot; `#/pnpm.bin` pins a deterministic non-archive filename on Unix.
-    if not is_archive and platform ~= "win32" then
-        url = url .. "#/pnpm.bin"
-    end
+    local asset_base = util.get_asset_basename(platform, arch, libc_suffix)
+    local ext = (platform == "win32") and ".zip" or ".tar.gz"
+    local url = util.GITHUB_DOWNLOAD_BASE .. "/v" .. normalized .. "/" .. asset_base .. ext
 
     return {
         version = normalized,

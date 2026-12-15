@@ -12,56 +12,41 @@ local plugin = test.load({
 })
 
 local dir = RUNTIME.pluginDirPath .. "/tests/fixtures/post_unix"
-local pinned = dir .. "/pnpm.bin"
-local legacy = dir .. "/pnpm-linuxstatic-x64"
 local target = dir .. "/pnpm"
 
 local function cleanup()
-    os.remove(pinned)
-    os.remove(legacy)
     os.remove(target)
 end
 
 cleanup()
 
 local ok, err = pcall(function()
-    -- 1. Rename pinned `#/pnpm.bin` download and verify single-quoted chmod command.
-    local f1 = assert(io.open(pinned, "wb"))
-    f1:write("stub")
-    f1:close()
+    -- 1. Missing binary fails clearly.
+    local ok_missing, err_missing = pcall(function()
+        plugin:PostInstall({
+            rootPath = dir,
+            sdkInfo = {
+                pnpm = { name = "pnpm", version = "12.29.0", path = dir },
+            },
+        })
+    end)
+    assert(not ok_missing and tostring(err_missing):find("not found", 1, true) ~= nil, "expected missing binary error")
+    assert(#commands == 0, "chmod must not run when binary is missing")
+
+    -- 2. Extracted archive binary is marked executable with POSIX single-quoting.
+    local f = assert(io.open(target, "wb"))
+    f:write("stub")
+    f:close()
 
     plugin:PostInstall({
         rootPath = dir,
         sdkInfo = {
-            pnpm = { name = "pnpm", version = "10.30.0", path = dir },
+            pnpm = { name = "pnpm", version = "12.29.0", path = dir },
         },
     })
 
-    local check1 = io.open(target, "rb")
-    assert(check1 ~= nil, "expected pnpm binary after PostInstall")
-    check1:close()
-    assert(io.open(pinned, "rb") == nil, "pnpm.bin should be renamed away")
     assert(#commands == 1, "expected 1 chmod command, got " .. #commands)
     assert(commands[1] == "chmod +x '" .. target .. "'", "unexpected chmod command: " .. tostring(commands[1]))
-
-    -- 2. Fallback candidate rename for legacy filename (`pnpm-linuxstatic-x64`).
-    os.remove(target)
-    local f2 = assert(io.open(legacy, "wb"))
-    f2:write("stub")
-    f2:close()
-
-    plugin:PostInstall({
-        rootPath = dir,
-        sdkInfo = {
-            pnpm = { name = "pnpm", version = "10.30.0", path = dir },
-        },
-    })
-
-    local check2 = io.open(target, "rb")
-    assert(check2 ~= nil, "expected pnpm binary after legacy fallback rename")
-    check2:close()
-    assert(io.open(legacy, "rb") == nil, "legacy filename should be renamed away")
-    assert(#commands == 2, "expected 2 chmod commands total, got " .. #commands)
 end)
 
 cleanup()

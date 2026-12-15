@@ -8,20 +8,16 @@ local plugin = test.load({
     end,
 })
 
-local ok_v94, err_v94 = pcall(function()
-    plugin:PreInstall({ version = "9.4.0" })
+local ok_v10, err_v10 = pcall(function()
+    plugin:PreInstall({ version = "10.34.10" })
 end)
-assert(not ok_v94 and tostring(err_v94):find("9.5.0", 1, true) ~= nil, "expected win32-arm64 >= 9.5.0 error")
+assert(not ok_v10 and tostring(err_v10):find("11.0.0", 1, true) ~= nil, "expected win32-arm64 >= 11.0.0 error")
 
 assert(
-    plugin:PreInstall({ version = "9.5.0" }).url
-        == "https://github.com/pnpm/pnpm/releases/download/v9.5.0/pnpm-win-arm64.exe"
+    plugin:PreInstall({ version = "11.0.0" }).url
+        == "https://github.com/pnpm/pnpm/releases/download/v11.0.0/pnpm-win32-arm64.zip"
 )
 assert(
-    plugin:PreInstall({ version = "12.28.0" }).url
-        == "https://github.com/pnpm/pnpm/releases/download/v12.28.0/pnpm-win32-arm64.zip"
-)
-assert(
-    plugin:PreInstall({ version = "10.30.0" }).url
-        == "https://github.com/pnpm/pnpm/releases/download/v10.30.0/pnpm-win-arm64.exe"
+    plugin:PreInstall({ version = "12.29.0" }).url
+        == "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-win32-arm64.zip"
 )

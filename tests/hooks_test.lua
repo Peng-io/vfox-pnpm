@@ -7,12 +7,20 @@ local plugin = test.load({
 
 local fixtures = RUNTIME.pluginDirPath .. "/tests/fixtures"
 
--- 1. EnvKeys only sets PATH and never overrides PNPM_HOME.
+-- 1. EnvKeys only sets PATH (preferring ctx.main.path with ctx.path fallback) and never overrides PNPM_HOME.
 do
-    local envs = plugin:EnvKeys({ path = "/fake/sdk/pnpm-12.28.0" })
+    local envs = plugin:EnvKeys({
+        main = { name = "pnpm", version = "12.29.0", path = "/fake/sdk/pnpm-12.29.0" },
+        path = "/legacy/ignored",
+    })
     assert(#envs == 1, "expected exactly 1 env entry")
     assert(envs[1].key == "PATH")
-    assert(envs[1].value == "/fake/sdk/pnpm-12.28.0")
+    assert(envs[1].value == "/fake/sdk/pnpm-12.29.0")
+
+    local legacy_envs = plugin:EnvKeys({ path = "/fake/sdk/pnpm-12.28.0" })
+    assert(#legacy_envs == 1, "expected exactly 1 legacy env entry")
+    assert(legacy_envs[1].key == "PATH")
+    assert(legacy_envs[1].value == "/fake/sdk/pnpm-12.28.0")
 end
 
 -- 2. PreUse resolves shorthands/v-prefixed installed versions while preserving `--as` copy names.
@@ -20,17 +28,17 @@ do
     local installed = {
         ["12.29.0-rc.1"] = { version = "12.29.0-rc.1", path = "/p/12.29.0-rc.1", name = "pnpm" },
         ["12.28.0"] = { version = "12.28.0", path = "/p/12.28.0", name = "pnpm" },
-        ["10.34.9"] = { version = "10.34.9", path = "/p/10.34.9", name = "pnpm" },
+        ["11.29.1"] = { version = "11.29.1", path = "/p/11.29.1", name = "pnpm" },
         ["custom-alias"] = { version = "custom-alias", path = "/p/custom", name = "pnpm" },
     }
 
     assert(plugin:PreUse({ version = "12", installedSdks = installed }).version == "12.28.0")
-    assert(plugin:PreUse({ version = "10.34", installedSdks = installed }).version == "10.34.9")
-    assert(plugin:PreUse({ version = "v10.34.9", installedSdks = installed }).version == "10.34.9")
+    assert(plugin:PreUse({ version = "11.29", installedSdks = installed }).version == "11.29.1")
+    assert(plugin:PreUse({ version = "v11.29.1", installedSdks = installed }).version == "11.29.1")
     assert(plugin:PreUse({ version = "custom-alias", installedSdks = installed }).version == "custom-alias")
-    assert(plugin:PreUse({ version = "v10-legacy", installedSdks = installed }).version == "v10-legacy")
+    assert(plugin:PreUse({ version = "v11-legacy", installedSdks = installed }).version == "v11-legacy")
     assert(plugin:PreUse({ version = "v12", installedSdks = installed }).version == "v12")
-    assert(plugin:PreUse({ version = "9.15.9", installedSdks = installed }).version == "9.15.9")
+    assert(plugin:PreUse({ version = "11.0.0", installedSdks = installed }).version == "11.0.0")
 end
 
 -- 3. ParseLegacyFile reads package.json packageManager safely.
@@ -40,7 +48,7 @@ do
         filepath = fixtures .. "/pkg_exact.json",
         strategy = "specified",
     })
-    assert(exact.version == "10.30.0", "expected 10.30.0, got " .. tostring(exact.version))
+    assert(exact.version == "12.28.0", "expected 12.28.0, got " .. tostring(exact.version))
 
     local yarn = plugin:ParseLegacyFile({
         filename = "package.json",
@@ -67,7 +75,7 @@ do
         filename = "package.json",
         filepath = fixtures .. "/pkg_shorthand.json",
         strategy = "latest_installed",
-        installedVersions = { "10.30.0", "10.34.9", "12.28.0" },
+        installedVersions = { "11.28.0", "11.29.1", "12.29.0" },
     })
-    assert(shorthand.version == "10.34.9", "expected 10.34.9, got " .. tostring(shorthand.version))
+    assert(shorthand.version == "11.29.1", "expected 11.29.1, got " .. tostring(shorthand.version))
 end

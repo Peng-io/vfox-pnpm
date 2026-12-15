@@ -96,7 +96,8 @@ jobs:
           set -euo pipefail
           out="$(vfox plugin run . Available --json)"
           echo "$out" | grep -q '"version":"12\.'
-          echo "$out" | grep -q '"version":"10\.'
+          echo "$out" | grep -q '"version":"11\.'
+          ! echo "$out" | grep -q '"version":"10\.'
 
       - name: Package plugin (Unix)
         if: runner.os != 'Windows'
@@ -112,13 +113,13 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Compress-Archive -Path metadata.lua,LICENSE,hooks,lib -DestinationPath "$env:RUNNER_TEMP\vfox-pnpm.zip" -Force
 
-      - name: Add plugin and install pnpm v12 & v10
+      - name: Add plugin and install pnpm v12 & v11
         shell: bash
         run: |
           set -euo pipefail
           vfox add --source "$RUNNER_TEMP/vfox-pnpm.zip" --alias pnpm
-          vfox install pnpm@12.28.0
-          vfox install pnpm@10.34.9
+          vfox install pnpm@12.29.0
+          vfox install pnpm@11.29.1
           vfox list pnpm
 
       - name: Verify pnpm runs (Unix)
@@ -126,26 +127,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          v12="$(vfox exec pnpm@12.28.0 -- sh -c 'pnpm -v' | tr -d '\r\n')"
+          v12="$(vfox exec pnpm@12.29.0 -- pnpm -v | tr -d '\r\n')"
           echo "v12 output: $v12"
-          [ "$v12" = "12.28.0" ]
+          [ "$v12" = "12.29.0" ]
 
-          v10="$(vfox exec pnpm@10.34.9 -- sh -c 'pnpm -v' | tr -d '\r\n')"
-          echo "v10 output: $v10"
-          [ "$v10" = "10.34.9" ]
+          v11="$(vfox exec pnpm@11.29.1 -- pnpm -v | tr -d '\r\n')"
+          echo "v11 output: $v11"
+          [ "$v11" = "11.29.1" ]
 
       - name: Verify pnpm runs (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $v12 = (vfox exec pnpm@12.28.0 -- cmd /c pnpm -v).Trim()
+          $v12 = (vfox exec pnpm@12.29.0 -- pnpm -v).Trim()
           Write-Output "v12 output: $v12"
-          if ($v12 -ne '12.28.0') { throw "Expected 12.28.0, got $v12" }
+          if ($v12 -ne '12.29.0') { throw "Expected 12.29.0, got $v12" }
 
-          $v10 = (vfox exec pnpm@10.34.9 -- cmd /c pnpm -v).Trim()
-          Write-Output "v10 output: $v10"
-          if ($v10 -ne '10.34.9') { throw "Expected 10.34.9, got $v10" }
+          $v11 = (vfox exec pnpm@11.29.1 -- pnpm -v).Trim()
+          Write-Output "v11 output: $v11"
+          if ($v11 -ne '11.29.1') { throw "Expected 11.29.1, got $v11" }
 
   verify-alpine-musl:
     name: Verify (Linux musl / Alpine)
@@ -180,26 +181,32 @@ jobs:
               vfox -V
               vfox plugin test .
 
-              printf "{\"version\":\"12.28.0\"}" > /tmp/in12.json
+              printf "{\"version\":\"12.29.0\"}" > /tmp/in12.json
               url12="$(vfox plugin run . PreInstall --offline --json --input-file /tmp/in12.json)"
-              echo "musl PreInstall 12.28.0: $url12"
+              echo "musl PreInstall 12.29.0: $url12"
               echo "$url12" | grep -q "pnpm-linux-x64-musl.tar.gz"
 
-              printf "{\"version\":\"10.34.9\"}" > /tmp/in10.json
-              url10="$(vfox plugin run . PreInstall --offline --json --input-file /tmp/in10.json)"
-              echo "musl PreInstall 10.34.9: $url10"
-              echo "$url10" | grep -q "pnpm-linuxstatic-x64"
+              printf "{\"version\":\"11.29.1\"}" > /tmp/in11.json
+              url11="$(vfox plugin run . PreInstall --offline --json --input-file /tmp/in11.json)"
+              echo "musl PreInstall 11.29.1: $url11"
+              echo "$url11" | grep -q "pnpm-linux-x64-musl.tar.gz"
+
+              printf "{\"version\":\"10.34.10\"}" > /tmp/in10.json
+              if vfox plugin run . PreInstall --offline --json --input-file /tmp/in10.json >/dev/null 2>&1; then
+                echo "Expected pnpm@10.34.10 to be rejected" >&2
+                exit 1
+              fi
 
               zip -rq /tmp/vfox-pnpm.zip metadata.lua LICENSE hooks lib
               vfox add --source /tmp/vfox-pnpm.zip --alias pnpm
-              vfox install pnpm@12.28.0
-              vfox install pnpm@10.34.9
+              vfox install pnpm@12.29.0
+              vfox install pnpm@11.29.1
 
-              v12="$(vfox exec pnpm@12.28.0 -- sh -c "pnpm -v" | tr -d "\r\n")"
+              v12="$(vfox exec pnpm@12.29.0 -- pnpm -v | tr -d "\r\n")"
               echo "Alpine v12 output: $v12"
-              [ "$v12" = "12.28.0" ]
+              [ "$v12" = "12.29.0" ]
 
-              v10="$(vfox exec pnpm@10.34.9 -- sh -c "pnpm -v" | tr -d "\r\n")"
-              echo "Alpine v10 output: $v10"
-              [ "$v10" = "10.34.9" ]
+              v11="$(vfox exec pnpm@11.29.1 -- pnpm -v | tr -d "\r\n")"
+              echo "Alpine v11 output: $v11"
+              [ "$v11" = "11.29.1" ]
             '

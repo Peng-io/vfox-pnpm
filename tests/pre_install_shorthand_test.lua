@@ -10,8 +10,9 @@ local SAMPLE_DIST_TAGS = [[{
 
 local SAMPLE_RELEASES = [[
 [
-    {"tag_name": "v10.34.9", "draft": false, "prerelease": false},
-    {"tag_name": "v10.34.1", "draft": false, "prerelease": false}
+    {"tag_name": "v11.29.1", "draft": false, "prerelease": false},
+    {"tag_name": "v11.29.0", "draft": false, "prerelease": false},
+    {"tag_name": "v10.34.9", "draft": false, "prerelease": false}
 ]
 ]]
 
@@ -39,12 +40,17 @@ local plugin = test.load({
 })
 
 assert(plugin:PreInstall({ version = "latest" }).version == "12.28.0")
-assert(plugin:PreInstall({ version = "10" }).version == "10.34.9")
+assert(plugin:PreInstall({ version = "11" }).version == "11.29.0")
 assert(plugin:PreInstall({ version = "next-12" }).version == "12.29.0")
 
 local before_minor = npm_calls
-assert(plugin:PreInstall({ version = "10.34" }).version == "10.34.9")
+assert(plugin:PreInstall({ version = "11.29" }).version == "11.29.1")
 assert(npm_calls - before_minor == 1, "major.minor shorthand should query dist-tags at most once")
+
+local ok_v10, err_v10 = pcall(function()
+    plugin:PreInstall({ version = "10" })
+end)
+assert(not ok_v10 and tostring(err_v10):find("11.0.0", 1, true) ~= nil, "v10 shorthand must fail with >= 11.0.0")
 
 local ok_bad, err_bad = pcall(function()
     plugin:PreInstall({ version = "12.0.0/../../evil" })

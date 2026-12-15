@@ -3,7 +3,7 @@ PLUGIN = {}
 
 --- !!! MUST BE SET !!!
 PLUGIN.name = "pnpm"
-PLUGIN.version = "0.1.0"
+PLUGIN.version = "0.2.0"
 PLUGIN.homepage = "https://github.com/Peng-io/vfox-pnpm"
 PLUGIN.license = "Apache 2.0"
 PLUGIN.description = "Fast, disk space efficient package manager (standalone binary)."

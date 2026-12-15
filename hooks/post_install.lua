@@ -1,24 +1,6 @@
 local util = require("util")
 
-local function get_legacy_candidates(is_windows)
-    if is_windows then
-        return {
-            "pnpm-win-x64.exe",
-            "pnpm-win-arm64.exe",
-        }
-    end
-    return {
-        "pnpm.bin",
-        "pnpm-macos-arm64",
-        "pnpm-macos-x64",
-        "pnpm-linux-x64",
-        "pnpm-linux-arm64",
-        "pnpm-linuxstatic-x64",
-        "pnpm-linuxstatic-arm64",
-    }
-end
-
---- Normalize single-binary layouts (pnpm v10 and earlier) and ensure Unix executable permission.
+--- Verify the extracted pnpm binary and ensure Unix executable permission.
 --- @param ctx table
 function PLUGIN:PostInstall(ctx)
     local sdk_info = ctx.sdkInfo and ctx.sdkInfo["pnpm"]
@@ -32,21 +14,7 @@ function PLUGIN:PostInstall(ctx)
     local target = sdk_path .. "/" .. bin_name
 
     if not util.file_exists(target) then
-        local renamed = false
-        for _, candidate in ipairs(get_legacy_candidates(is_windows)) do
-            local src = sdk_path .. "/" .. candidate
-            if util.file_exists(src) then
-                local ok, err = os.rename(src, target)
-                if not ok then
-                    error("Failed to rename " .. src .. " to " .. target .. ": " .. tostring(err))
-                end
-                renamed = true
-                break
-            end
-        end
-        if not renamed then
-            error("pnpm binary not found in " .. sdk_path)
-        end
+        error("pnpm binary not found in " .. sdk_path)
     end
 
     if not is_windows then

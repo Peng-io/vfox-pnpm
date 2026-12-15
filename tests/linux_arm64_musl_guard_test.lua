@@ -17,10 +17,8 @@ local plugin = test.load({
 })
 
 local versions = plugin:Available({})
-assert(#versions == 3, "expected v12, v10, v7 on linux-arm64-musl, got " .. #versions)
-for _, item in ipairs(versions) do
-    assert(not item.version:match("^11%."), "v11 must be filtered out on linux-arm64-musl")
-end
+assert(#versions == 1, "expected v12+ only on linux-arm64-musl, got " .. #versions)
+assert(versions[1].version == "12.28.0")
 
 local ok, err = pcall(function()
     plugin:PreInstall({ version = "11.29.0" })
@@ -28,19 +26,11 @@ end)
 assert(not ok and tostring(err):find("linux-arm64-musl", 1, true) ~= nil, "expected linux-arm64-musl guard error")
 
 local ok_old, err_old = pcall(function()
-    plugin:PreInstall({ version = "7.13.5" })
+    plugin:PreInstall({ version = "10.34.9" })
 end)
-assert(not ok_old and tostring(err_old):find("7.13.6", 1, true) ~= nil, "expected linux-arm64-musl >= 7.13.6 error")
+assert(not ok_old and tostring(err_old):find("12.0.0", 1, true) ~= nil, "expected linux-arm64-musl >= 12.0.0 error")
 
-assert(
-    plugin:PreInstall({ version = "7.13.6" }).url
-        == "https://github.com/pnpm/pnpm/releases/download/v7.13.6/pnpm-linuxstatic-arm64#/pnpm.bin"
-)
 assert(
     plugin:PreInstall({ version = "12.28.0" }).url
         == "https://github.com/pnpm/pnpm/releases/download/v12.28.0/pnpm-linux-arm64-musl.tar.gz"
-)
-assert(
-    plugin:PreInstall({ version = "10.30.0" }).url
-        == "https://github.com/pnpm/pnpm/releases/download/v10.30.0/pnpm-linuxstatic-arm64#/pnpm.bin"
 )

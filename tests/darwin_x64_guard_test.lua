@@ -15,15 +15,19 @@ local plugin = test.load({
 })
 
 local versions = plugin:Available({})
-assert(#versions == 2, "expected v12 and v10 only on darwin-x64, got " .. #versions)
-for _, item in ipairs(versions) do
-    assert(not item.version:match("^11%."), "v11 must be filtered out on darwin-x64")
-end
+assert(#versions == 1, "expected v12+ only on darwin-x64, got " .. #versions)
+assert(versions[1].version == "12.28.0")
 
 local ok, err = pcall(function()
     plugin:PreInstall({ version = "11.29.0" })
 end)
 assert(not ok and tostring(err):find("darwin-x64", 1, true) ~= nil, "expected darwin-x64 v11 guard error")
+
+local ok_v10, err_v10 = pcall(function()
+    plugin:PreInstall({ version = "10.34.9" })
+end)
+assert(not ok_v10 and tostring(err_v10):find("12.0.0", 1, true) ~= nil, "expected darwin-x64 >= 12.0.0 error")
+
 assert(
     plugin:PreInstall({ version = "12.28.0" }).url
         == "https://github.com/pnpm/pnpm/releases/download/v12.28.0/pnpm-darwin-x64.tar.gz"

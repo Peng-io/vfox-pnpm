@@ -23,6 +23,6 @@ local plugin = test.load({
 })
 
 local versions = plugin:Available({})
-assert(#versions == 6, "expected 6 dist-tag versions (v7-v12), got " .. #versions)
+assert(#versions == 2, "expected 2 dist-tag versions (v11-v12), got " .. #versions)
 assert(versions[1].version == "12.28.0" and versions[1].note == "latest")
-assert(versions[6].version == "7.33.5")
+assert(versions[2].version == "11.29.0" and versions[2].note == "latest-11")

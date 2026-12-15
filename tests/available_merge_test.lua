@@ -48,10 +48,6 @@ local expected = {
     { version = "12.28.0", note = "latest" },
     { version = "12.29.0", note = "" },
     { version = "11.29.0", note = "latest-11" },
-    { version = "10.34.9", note = "latest-10" },
-    { version = "9.15.9", note = "latest-9" },
-    { version = "8.15.9", note = "latest-8" },
-    { version = "7.33.5", note = "latest-7" },
     { version = "13.0.0-alpha.0", note = "prerelease" },
     { version = "12.28.0-rc.1", note = "prerelease" },
 }
