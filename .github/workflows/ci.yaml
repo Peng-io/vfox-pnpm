@@ -212,8 +212,8 @@ jobs:
               echo "Alpine v12 output: $v12"
               [ "$v12" = "12.29.0" ]
 
-              # pnpm v11 bundles Node.js SEA, which dynamically links against libstdc++ on Alpine musl.
-              apk add --no-cache libstdc++ >/dev/null
+              # pnpm v11 bundles Node.js SEA, which dynamically links against libstdc++ and libatomic on Alpine musl.
+              apk add --no-cache libstdc++ libatomic >/dev/null
               v11="$(vfox exec pnpm@11.29.1 -- pnpm -v | tr -d "\r\n")"
               echo "Alpine v11 output: $v11"
               [ "$v11" = "11.29.1" ]

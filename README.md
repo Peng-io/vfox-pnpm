@@ -53,7 +53,7 @@ This plugin supports **pnpm v11+** (`>= 11.0.0`), using official standalone rele
 | `v12+` | `.zip` / `.tar.gz` | Windows (`x64`, `arm64`), macOS (`x64`, `arm64`), Linux glibc (`x64`, `arm64`, `ppc64le`/`riscv64`/`s390x` >= 12.4.0, `loong64` >= 12.23.0), Linux musl (`x64`, `arm64`), FreeBSD (`x64` >= 12.4.0), NetBSD (`x64` >= 12.19.0), Android (`x64`/`arm64` >= 12.4.0) |
 | `v11` | `.zip` / `.tar.gz` | Windows (`x64`, `arm64`), macOS (`arm64` only), Linux glibc (`x64`, `arm64`), Linux musl (`x64` only) |
 
-> **Known upstream limitations in pnpm v11**: Intel macOS (`darwin-x64`) and `linux-arm64-musl` standalone builds are unsupported due to upstream Node.js SEA segfaults, and `linux-x64-musl` on Alpine requires `libstdc++` (`apk add libstdc++`). Use `v12+` for zero-dependency musl or those targets.
+> **Known upstream limitations in pnpm v11**: Intel macOS (`darwin-x64`) and `linux-arm64-musl` standalone builds are unsupported due to upstream Node.js SEA segfaults, and `linux-x64-musl` on Alpine requires `libstdc++` and `libatomic` (`apk add libstdc++ libatomic`). Use `v12+` for zero-dependency musl or those targets.
 
 ## Legacy Version Files
 
