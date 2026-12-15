@@ -339,6 +339,12 @@ function util.build_download_info(version, platform, arch, libc_suffix)
     local asset_base = util.get_asset_basename(platform, arch, libc_suffix)
     local ext = (platform == "win32") and ".zip" or ".tar.gz"
     local url = util.GITHUB_DOWNLOAD_BASE .. "/v" .. normalized .. "/" .. asset_base .. ext
+    -- vfox's built-in tar.gz extractor strips the first path segment of every multi-segment entry,
+    -- which flattens pnpm's root-level `dist/` directory. Pin a non-archive fragment on Unix so
+    -- vfox downloads the tarball intact and PostInstall extracts it with `tar -xzf`.
+    if platform ~= "win32" then
+        url = url .. "#/pnpm.archive"
+    end
 
     return {
         version = normalized,

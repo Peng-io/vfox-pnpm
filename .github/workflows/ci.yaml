@@ -127,6 +127,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          test -d "$HOME/.vfox/cache/pnpm/v-12.29.0/pnpm-12.29.0/dist"
+          test -d "$HOME/.vfox/cache/pnpm/v-11.29.1/pnpm-11.29.1/dist"
+
           v12="$(vfox exec pnpm@12.29.0 -- pnpm -v | tr -d '\r\n')"
           echo "v12 output: $v12"
           [ "$v12" = "12.29.0" ]
@@ -184,12 +187,12 @@ jobs:
               printf "{\"version\":\"12.29.0\"}" > /tmp/in12.json
               url12="$(vfox plugin run . PreInstall --offline --json --input-file /tmp/in12.json)"
               echo "musl PreInstall 12.29.0: $url12"
-              echo "$url12" | grep -q "pnpm-linux-x64-musl.tar.gz"
+              echo "$url12" | grep -q "pnpm-linux-x64-musl.tar.gz#/pnpm.archive"
 
               printf "{\"version\":\"11.29.1\"}" > /tmp/in11.json
               url11="$(vfox plugin run . PreInstall --offline --json --input-file /tmp/in11.json)"
               echo "musl PreInstall 11.29.1: $url11"
-              echo "$url11" | grep -q "pnpm-linux-x64-musl.tar.gz"
+              echo "$url11" | grep -q "pnpm-linux-x64-musl.tar.gz#/pnpm.archive"
 
               printf "{\"version\":\"10.34.10\"}" > /tmp/in10.json
               if vfox plugin run . PreInstall --offline --json --input-file /tmp/in10.json >/dev/null 2>&1; then
@@ -202,10 +205,15 @@ jobs:
               vfox install pnpm@12.29.0
               vfox install pnpm@11.29.1
 
+              test -d "/root/.vfox/cache/pnpm/v-12.29.0/pnpm-12.29.0/dist"
+              test -d "/root/.vfox/cache/pnpm/v-11.29.1/pnpm-11.29.1/dist"
+
               v12="$(vfox exec pnpm@12.29.0 -- pnpm -v | tr -d "\r\n")"
               echo "Alpine v12 output: $v12"
               [ "$v12" = "12.29.0" ]
 
+              # pnpm v11 bundles Node.js SEA, which dynamically links against libstdc++ on Alpine musl.
+              apk add --no-cache libstdc++ >/dev/null
               v11="$(vfox exec pnpm@11.29.1 -- pnpm -v | tr -d "\r\n")"
               echo "Alpine v11 output: $v11"
               [ "$v11" = "11.29.1" ]

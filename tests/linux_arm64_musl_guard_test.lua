@@ -32,5 +32,5 @@ assert(not ok_old and tostring(err_old):find("12.0.0", 1, true) ~= nil, "expecte
 
 assert(
     plugin:PreInstall({ version = "12.28.0" }).url
-        == "https://github.com/pnpm/pnpm/releases/download/v12.28.0/pnpm-linux-arm64-musl.tar.gz"
+        == "https://github.com/pnpm/pnpm/releases/download/v12.28.0/pnpm-linux-arm64-musl.tar.gz#/pnpm.archive"
 )

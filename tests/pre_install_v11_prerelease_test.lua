@@ -22,9 +22,9 @@ end
 -- Stable 11.0.0+ and future pre-releases (e.g. 13.0.0-alpha.0) use modern archives.
 assert(
     plugin:PreInstall({ version = "11.0.0" }).url
-        == "https://github.com/pnpm/pnpm/releases/download/v11.0.0/pnpm-darwin-arm64.tar.gz"
+        == "https://github.com/pnpm/pnpm/releases/download/v11.0.0/pnpm-darwin-arm64.tar.gz#/pnpm.archive"
 )
 assert(
     plugin:PreInstall({ version = "13.0.0-alpha.0" }).url
-        == "https://github.com/pnpm/pnpm/releases/download/v13.0.0-alpha.0/pnpm-darwin-arm64.tar.gz"
+        == "https://github.com/pnpm/pnpm/releases/download/v13.0.0-alpha.0/pnpm-darwin-arm64.tar.gz#/pnpm.archive"
 )

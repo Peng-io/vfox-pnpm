@@ -13,11 +13,11 @@ local plugin = test.load({
 
 assert(
     plugin:PreInstall({ version = "12.29.0" }).url
-        == "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-linux-x64-musl.tar.gz"
+        == "https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-linux-x64-musl.tar.gz#/pnpm.archive"
 )
 assert(
     plugin:PreInstall({ version = "11.0.0" }).url
-        == "https://github.com/pnpm/pnpm/releases/download/v11.0.0/pnpm-linux-x64-musl.tar.gz"
+        == "https://github.com/pnpm/pnpm/releases/download/v11.0.0/pnpm-linux-x64-musl.tar.gz#/pnpm.archive"
 )
 
 local ok_v10, err_v10 = pcall(function()
